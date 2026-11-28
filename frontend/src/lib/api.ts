@@ -310,6 +310,11 @@ export class ApiClient {
     });
 
     if (!res.ok) {
+      if (res.status === 401 && typeof window !== "undefined" && !window.location.pathname.startsWith("/login")) {
+        this.clearSession();
+        window.location.href = "/login";
+        return {} as Promise<T>;
+      }
       let errorMsg = `API Error (${res.status})`;
       try {
         const errorData = await res.json();
