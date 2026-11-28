@@ -22,6 +22,12 @@ export default function DashboardLayout({
     const rawUser = localStorage.getItem("finora_user");
     const currentTenant = localStorage.getItem("finora_active_tenant_id");
 
+    // Enforce strict authentication check: redirect unauthenticated users
+    if (!token) {
+      router.push("/login");
+      return;
+    }
+
     if (rawUser) {
       try {
         setUser(JSON.parse(rawUser));
@@ -32,65 +38,21 @@ export default function DashboardLayout({
       setActiveTenantId(currentTenant);
     }
 
-    // Attempt to fetch live memberships from backend if logged in
-    if (token) {
-      ApiClient.listTenants()
-        .then((mems) => {
-          setMemberships(mems);
-          if (!currentTenant && mems.length > 0) {
-            setActiveTenantId(mems[0].tenant_id);
-            localStorage.setItem("finora_active_tenant_id", mems[0].tenant_id);
-            localStorage.setItem("finora_active_role", mems[0].role);
-          }
-        })
-        .catch(() => {
-          // If offline or dev mode, supply fallback mock membership
-          if (memberships.length === 0) {
-            setMemberships([
-              {
-                id: "mem-001",
-                tenant_id: "ten-prod",
-                user_id: "usr-001",
-                role: "FINANCE_MANAGER",
-                is_default: true,
-                tenant: {
-                  id: "ten-prod",
-                  name: "Finora Production Enterprise",
-                  slug: "finora-prod",
-                  default_currency: "INR",
-                  settlement_cutoff_time: "23:00:00",
-                  fee_overcharge_tolerance: "0.05",
-                  max_knapsack_bound: 5,
-                  is_active: true,
-                },
-              },
-            ]);
-            setActiveTenantId("ten-prod");
-          }
-        });
-    } else {
-      // Default offline presentation state for reviewing UI
-      setMemberships([
-        {
-          id: "mem-001",
-          tenant_id: "ten-prod",
-          user_id: "usr-001",
-          role: "FINANCE_MANAGER",
-          is_default: true,
-          tenant: {
-            id: "ten-prod",
-            name: "Finora Production Enterprise",
-            slug: "finora-prod",
-            default_currency: "INR",
-            settlement_cutoff_time: "23:00:00",
-            fee_overcharge_tolerance: "0.05",
-            max_knapsack_bound: 5,
-            is_active: true,
-          },
-        },
-      ]);
-      setActiveTenantId("ten-prod");
-    }
+    // Fetch verified live memberships from backend
+    ApiClient.listTenants()
+      .then((mems) => {
+        setMemberships(mems);
+        if (!currentTenant && mems.length > 0) {
+          setActiveTenantId(mems[0].tenant_id);
+          localStorage.setItem("finora_active_tenant_id", mems[0].tenant_id);
+          localStorage.setItem("finora_active_role", mems[0].role);
+        }
+      })
+      .catch((err) => {
+        // If authentication token is rejected by backend, clear session and redirect to /login
+        ApiClient.clearSession();
+        router.push("/login");
+      });
   }, [router]);
 
   const handleSelectTenant = (tenantId: string) => {

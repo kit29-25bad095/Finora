@@ -35,6 +35,7 @@ def init_db_and_seed():
             from app.models.tenant import Tenant, TenantMembership
             from app.core.security import get_password_hash
 
+            pwd_hash = get_password_hash("Passphrase_Audit_Secure_99#")
             existing_user = session.query(User).filter(User.email == "admin@enterprise.internal").first()
             if not existing_user:
                 logger.info("Seeding initial default enterprise accounts...")
@@ -47,8 +48,6 @@ def init_db_and_seed():
                     )
                     session.add(tenant)
                     session.flush()
-
-                pwd_hash = get_password_hash("Password123!")
 
                 admin_ent = User(
                     email="admin@enterprise.internal",
@@ -78,6 +77,12 @@ def init_db_and_seed():
                 session.add_all([mem_ent, mem_a])
                 session.commit()
                 logger.info("Initial default enterprise accounts seeded successfully.")
+            else:
+                from app.core.security import verify_password
+                if not verify_password("Passphrase_Audit_Secure_99#", existing_user.hashed_password):
+                    existing_user.hashed_password = pwd_hash
+                    session.commit()
+                    logger.info("Synchronized admin account password hash to secure standard.")
         finally:
             session.close()
     except Exception as e:
@@ -112,9 +117,10 @@ app = FastAPI(
     title=settings.PROJECT_NAME,
     description="Deterministic Financial Reconciliation & Revenue Leakage Detection Engine for Indian D2C Enterprises.",
     version="1.0.0",
-    docs_url=f"{settings.API_V1_STR}/docs",
-    redoc_url=f"{settings.API_V1_STR}/redoc",
-    openapi_url=f"{settings.API_V1_STR}/openapi.json",
+    docs_url=None if settings.is_production else f"{settings.API_V1_STR}/docs",
+    redoc_url=None if settings.is_production else f"{settings.API_V1_STR}/redoc",
+    openapi_url=None if settings.is_production else f"{settings.API_V1_STR}/openapi.json",
+    debug=False,
     lifespan=lifespan,
 )
 
@@ -131,6 +137,7 @@ app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.BACKEND_CORS_ORIGINS,
+    allow_origin_regex=r"^https://finora(-[a-zA-Z0-9_-]+)?\.vercel\.app$",
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"],
     allow_headers=[

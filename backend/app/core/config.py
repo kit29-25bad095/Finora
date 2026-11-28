@@ -16,15 +16,20 @@ class Settings(BaseSettings):
     PROJECT_NAME: str = "Finora — Financial Reconciliation & Revenue Leakage Engine"
     API_V1_STR: str = "/api/v1"
     ENVIRONMENT: str = "development"
+    DEBUG: bool = False
 
     # Security & JWT
-    SECRET_KEY: str = "finora-super-secure-production-ready-jwt-secret-key-32-chars-min"
+    SECRET_KEY: str = os.environ.get(
+        "SECRET_KEY",
+        "finora-dev-runtime-secret-key-32-chars-min-change-in-prod"
+    )
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
     COOKIE_SECURE: bool = False
     COOKIE_SAMESITE: str = "lax"
     MAX_UPLOAD_SIZE_BYTES: int = 25 * 1024 * 1024  # 25 MB
+    MONITORING_SECRET_KEY: Optional[str] = None
 
     # Private File Storage & Retention
     STORAGE_DIR: str = "./storage"
@@ -73,9 +78,9 @@ class Settings(BaseSettings):
                     "WORKER_FALLBACK_SYNC must be False in production to prevent silent synchronous "
                     "execution of expensive AI investigations when Redis is unavailable."
                 )
-            if not self.SECRET_KEY or len(self.SECRET_KEY) < 32 or "super-secure" in self.SECRET_KEY:
+            if not self.SECRET_KEY or len(self.SECRET_KEY) < 32 or any(s in self.SECRET_KEY for s in ["super-secure", "change-in-prod", "dev-runtime"]):
                 raise ValueError(
-                    "A non-default SECRET_KEY of at least 32 characters is required in production."
+                    "A non-default, cryptographically random SECRET_KEY of at least 32 characters is required in production."
                 )
             if "sqlite" in self.DATABASE_URL.lower() or "sqlite" in self.SYNC_DATABASE_URL.lower():
                 raise ValueError(
@@ -129,6 +134,7 @@ class Settings(BaseSettings):
         "http://127.0.0.1:3100",
         "http://127.0.0.1:3000",
         "http://127.0.0.1:8000",
+        "https://finora-sooty-theta.vercel.app",
     ]
 
     @property

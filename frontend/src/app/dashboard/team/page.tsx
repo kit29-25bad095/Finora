@@ -1,17 +1,38 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Topbar } from "@/components/shell/Topbar";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
-import { Users, UserPlus, Shield } from "lucide-react";
+import { Users, UserPlus, Shield, ShieldAlert } from "lucide-react";
 
 export default function TeamPage() {
+  const [role, setRole] = useState<string | null>(null);
   const [members, setMembers] = useState([
     { id: "1", name: "Ananya Sharma", email: "ananya@finora.internal", role: "ADMIN", status: "ACTIVE", lastActive: "Just now" },
     { id: "2", name: "Vikram Mehta", email: "vikram@finora.internal", role: "FINANCE_MANAGER", status: "ACTIVE", lastActive: "10 mins ago" },
     { id: "3", name: "Rohan Kapoor (Statutory CA)", email: "rohan.ca@auditfirm.in", role: "AUDITOR", status: "ACTIVE", lastActive: "Yesterday" },
   ]);
+
+  useEffect(() => {
+    const activeRole = localStorage.getItem("finora_active_role");
+    setRole(activeRole);
+  }, []);
+
+  if (role && role !== "ADMIN") {
+    return (
+      <>
+        <Topbar title="Access Denied" breadcrumb="Administration" />
+        <main className="p-8 max-w-lg mx-auto text-center space-y-4">
+          <ShieldAlert className="h-12 w-12 text-rose-500 mx-auto" strokeWidth={1.5} />
+          <h2 className="text-base font-semibold text-ink-primary">Administrative Privileges Required</h2>
+          <p className="text-xs text-ink-secondary">
+            Your current assigned role ({role}) does not have permission to manage team memberships or role assignments.
+          </p>
+        </main>
+      </>
+    );
+  }
 
   return (
     <>

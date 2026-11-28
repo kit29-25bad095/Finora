@@ -52,6 +52,8 @@ export function Sidebar({
     router.push("/login");
   };
 
+  const isAdmin = activeRole === "ADMIN";
+
   const navGroups = [
     {
       group: "WORKSPACE",
@@ -71,13 +73,18 @@ export function Sidebar({
         { name: "Settlements", href: "/dashboard/settlements", icon: Landmark },
       ],
     },
-    {
-      group: "GOVERNANCE",
-      items: [
-        { name: "Audit Logs", href: "/dashboard/audit", icon: ScrollText },
-        { name: "Settings", href: "/dashboard/settings", icon: Sliders },
-      ],
-    },
+    ...(isAdmin
+      ? [
+          {
+            group: "GOVERNANCE & ADMIN",
+            items: [
+              { name: "Audit Logs", href: "/dashboard/audit", icon: ScrollText },
+              { name: "Team & Roles", href: "/dashboard/team", icon: Users },
+              { name: "Settings", href: "/dashboard/settings", icon: Sliders },
+            ],
+          },
+        ]
+      : []),
   ];
 
   return (

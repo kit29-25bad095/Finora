@@ -1,4 +1,5 @@
 import os
+import re
 import uuid
 import csv
 import io
@@ -58,8 +59,14 @@ async def upload_csv_file(
     upload_rate_limiter.check_rate_limit(request)
     tenant_id = membership.tenant_id
 
-    # 1. Filename & extension validation
-    filename = file.filename or "unknown.csv"
+    # 1. Filename sanitization & path-traversal mitigation
+    raw_filename = file.filename or "statement.csv"
+    safe_basename = os.path.basename(raw_filename.replace("\\", "/"))
+    clean_filename = re.sub(r'[^a-zA-Z0-9_.-]', '_', safe_basename)
+    if not clean_filename.strip("._"):
+        clean_filename = "statement.csv"
+    filename = clean_filename
+
     ext = os.path.splitext(filename)[1].lower()
     if ext not in ALLOWED_UPLOAD_EXTENSIONS:
         raise HTTPException(

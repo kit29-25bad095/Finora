@@ -86,18 +86,25 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         if path in ("/health", "/api/v1/health", "/docs", "/redoc", "/openapi.json"):
             return await call_next(request)
 
-        # Extract client IP identifier
+        # Extract client IP identifier safely
         client_ip = request.client.host if request.client else "127.0.0.1"
         forwarded_for = request.headers.get("X-Forwarded-For")
         if forwarded_for:
-            client_ip = forwarded_for.split(",")[0].strip()
+            # Use leftmost client IP and strip any whitespace/invalid chars
+            raw_ip = forwarded_for.split(",")[0].strip()
+            # Validate raw_ip characters (only allow hex/digits/colon/dot for IPv4/IPv6)
+            if all(c in "0123456789abcdefABCDEF:." for c in raw_ip) and len(raw_ip) <= 45:
+                client_ip = raw_ip
+
+        # Normalize path by removing /api/v1 prefix if present
+        norm_path = path.replace("/api/v1", "")
 
         # Tiered limit rules (limit, window_seconds)
-        if path.startswith("/api/v1/auth/login") or path.startswith("/api/v1/auth/register"):
+        if norm_path.startswith("/auth/login") or norm_path.startswith("/auth/register") or norm_path.startswith("/auth/refresh"):
             key = f"auth:{client_ip}"
             limit = 10
             window = 60
-        elif path.startswith("/api/v1/ingestion/upload") or path.startswith("/api/v1/reconciliation/runs"):
+        elif norm_path.startswith("/ingestion/upload") or norm_path.startswith("/reconciliation/runs"):
             key = f"write:{client_ip}"
             limit = 30
             window = 60

@@ -46,24 +46,6 @@ export default function LoginPage() {
     }
   };
 
-  const handleDemoAccess = () => {
-    // Set presentation session and jump directly to dashboard
-    localStorage.setItem("finora_access_token", "demo_token_authenticated");
-    localStorage.setItem(
-      "finora_user",
-      JSON.stringify({
-        id: "usr-demo",
-        email: "cfo@enterprise.internal",
-        full_name: "Chief Financial Officer",
-        is_active: true,
-        is_superuser: false,
-      })
-    );
-    localStorage.setItem("finora_active_tenant_id", "ten-prod");
-    localStorage.setItem("finora_active_role", "FINANCE_MANAGER");
-    router.push("/dashboard");
-  };
-
   return (
     <div className="min-h-screen bg-canvas flex flex-col justify-between text-ink-primary font-sans antialiased">
       {/* Top Simple Brand Bar */}
@@ -214,19 +196,6 @@ export default function LoginPage() {
               {mode === "login" ? "Enter Financial Workspace" : "Provision Organization"}
             </Button>
           </form>
-
-          {/* Quick Demo Access Button */}
-          <div className="pt-2 border-t border-border">
-            <Button
-              type="button"
-              variant="secondary"
-              size="md"
-              onClick={handleDemoAccess}
-              className="w-full font-mono text-xs flex items-center justify-center gap-1.5"
-            >
-              <span>Instant Review Console Access →</span>
-            </Button>
-          </div>
         </div>
       </div>
 

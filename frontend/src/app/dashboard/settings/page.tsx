@@ -1,17 +1,23 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Topbar } from "@/components/shell/Topbar";
 import { Button } from "@/components/ui/Button";
 import { Sliders, CheckCircle2, ShieldAlert } from "lucide-react";
 import { ConfirmationDialog } from "@/components/ui/ConfirmationDialog";
 
 export default function SettingsPage() {
+  const [role, setRole] = useState<string | null>(null);
   const [cutoffTime, setCutoffTime] = useState("23:00:00");
   const [feeTolerance, setFeeTolerance] = useState("0.05");
   const [knapsackBound, setKnapsackBound] = useState("5");
   const [saved, setSaved] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+
+  useEffect(() => {
+    const activeRole = localStorage.getItem("finora_active_role");
+    setRole(activeRole);
+  }, []);
 
   const handleSave = () => {
     setConfirmOpen(true);
@@ -21,6 +27,21 @@ export default function SettingsPage() {
     setSaved(true);
     setTimeout(() => setSaved(false), 3000);
   };
+
+  if (role && role !== "ADMIN") {
+    return (
+      <>
+        <Topbar title="Access Denied" breadcrumb="Administration" />
+        <main className="p-8 max-w-lg mx-auto text-center space-y-4">
+          <ShieldAlert className="h-12 w-12 text-rose-500 mx-auto" strokeWidth={1.5} />
+          <h2 className="text-base font-semibold text-ink-primary">Administrative Privileges Required</h2>
+          <p className="text-xs text-ink-secondary">
+            Your current assigned role ({role}) does not have permission to view or modify tenant-level financial invariants.
+          </p>
+        </main>
+      </>
+    );
+  }
 
   return (
     <>
