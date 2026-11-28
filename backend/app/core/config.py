@@ -97,7 +97,7 @@ class Settings(BaseSettings):
 
     # AI Investigation Engine (Configurable)
     AI_PROVIDER: str = "gemini"
-    AI_MODEL: str = "gemini-3.5-flash-lite"
+    AI_MODEL: str = "gemini-2.0-flash"
     AI_API_KEY: Optional[str] = None
     GEMINI_API_KEY: Optional[str] = None
     AI_TEMPERATURE: float = 0.1

@@ -71,11 +71,7 @@ class GeminiLLMAdapter(BaseLLMAdapter):
         max_retries: int = 3,
         fallback_adapter: Optional[BaseLLMAdapter] = None,
     ):
-        model = model_name or settings.AI_MODEL or "gemini-3.1-flash-lite"
-        # Map deprecated models to supported modern models
-        if model in ("gemini-2.0-flash", "gemini-1.5-flash", "gemini-1.5-pro", "gemini-2.0-flash-exp"):
-            logger.info("Mapping deprecated model %s to gemini-3.1-flash-lite", model)
-            model = "gemini-3.1-flash-lite"
+        model = model_name or settings.AI_MODEL or "gemini-2.0-flash"
         super().__init__(model_name=model, temperature=temperature, max_tokens=max_tokens)
         if api_key is Ellipsis:
             resolved_key = (
