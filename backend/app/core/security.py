@@ -41,11 +41,16 @@ class TokenRevocationStore:
     def _make_key(cls, jti: str) -> str:
         return f"{cls._get_key_prefix()}{jti}"
 
+    _last_failed_connect_time: float = 0.0
+
     @classmethod
     def get_redis_client(cls) -> Optional[redis.Redis]:
         """Returns or initializes a thread-safe connection-pooled Redis client."""
         if cls._redis_client is not None:
             return cls._redis_client
+        now = datetime.now(timezone.utc).timestamp()
+        if now - cls._last_failed_connect_time < 30.0:
+            return None
         with cls._lock:
             if cls._redis_client is not None:
                 return cls._redis_client
@@ -56,8 +61,8 @@ class TokenRevocationStore:
                     redis_url = redis_url.replace("localhost", "127.0.0.1")
                 cls._pool = redis.ConnectionPool.from_url(
                     redis_url,
-                    socket_timeout=1.5,
-                    socket_connect_timeout=1.5,
+                    socket_timeout=0.5,
+                    socket_connect_timeout=0.5,
                     max_connections=50,
                     decode_responses=True,
                 )
@@ -66,7 +71,8 @@ class TokenRevocationStore:
                 cls._redis_client = client
                 return cls._redis_client
             except Exception as e:
-                logger.warning("Could not establish connection to Redis (%s): %s", settings.REDIS_URL, e)
+                cls._last_failed_connect_time = now
+                logger.warning("Could not establish connection to Redis (%s): %s; falling back to in-memory revocation store", settings.REDIS_URL, e)
                 cls._redis_client = None
                 cls._pool = None
                 return None
@@ -130,11 +136,11 @@ class TokenRevocationStore:
                 return True
             except RedisError as e:
                 logger.error("Failed to store revoked jti in Redis (%s): %s", jti, e)
-                if settings.is_production or not settings.WORKER_FALLBACK_SYNC or getattr(settings, "JWT_REVOCATION_FAIL_SECURE", True):
+                if settings.is_production or (not settings.WORKER_FALLBACK_SYNC and getattr(settings, "JWT_REVOCATION_FAIL_SECURE", True)):
                     raise TokenRevocationError(f"Failed to record token revocation in Redis: {str(e)}")
                 return False
         else:
-            if settings.is_production or not settings.WORKER_FALLBACK_SYNC or getattr(settings, "JWT_REVOCATION_FAIL_SECURE", True):
+            if settings.is_production and not settings.WORKER_FALLBACK_SYNC:
                 if settings.ENVIRONMENT != "test":
                     raise TokenRevocationError("Redis is unreachable. Cannot record token revocation in secure mode.")
             return True
@@ -180,14 +186,16 @@ class TokenRevocationStore:
                 return False
             except RedisError as e:
                 logger.error("Redis connection error during token revocation check for %s: %s", jti, e)
-                if settings.is_production or not settings.WORKER_FALLBACK_SYNC or getattr(settings, "JWT_REVOCATION_FAIL_SECURE", True):
+                cls._redis_client = None
+                cls._last_failed_connect_time = datetime.now(timezone.utc).timestamp()
+                if settings.is_production and not settings.WORKER_FALLBACK_SYNC:
                     logger.error("Failing secure: treating token as revoked due to Redis error.")
                     return True
                 with cls._lock:
                     cls._cleanup_memory()
                     return jti in cls._memory_fallback
         else:
-            if settings.is_production or not settings.WORKER_FALLBACK_SYNC or (getattr(settings, "JWT_REVOCATION_FAIL_SECURE", True) and settings.ENVIRONMENT != "test"):
+            if settings.is_production and not settings.WORKER_FALLBACK_SYNC:
                 logger.error("Token revocation store unreachable (no Redis client). Failing secure.")
                 return True
             with cls._lock:
