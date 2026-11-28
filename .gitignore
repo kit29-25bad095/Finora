@@ -24,12 +24,13 @@ wheels/
 *.manifest
 *.spec
 
-# Virtual Environments
-.env
-.env.local
-.env.*.local
+# Environment files
+.env*
+!.env*.example
 *.pem
 *.key
+
+# Virtual Environments
 .venv
 env/
 venv/
@@ -45,10 +46,13 @@ htmlcov/
 .hypothesis/
 *.tsbuildinfo
 
-# Database
+# Database & Local Backups
 *.db
 *.sqlite
 *.sqlite3
+backend/backups/
+backend/storage/
+scratch/
 
 # Node & Next.js
 node_modules/
