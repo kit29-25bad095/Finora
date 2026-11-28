@@ -81,18 +81,20 @@ app.add_middleware(
     ],
 )
 
-# Register API Routers
-app.include_router(auth.router, prefix=settings.API_V1_STR)
-app.include_router(tenants.router, prefix=settings.API_V1_STR)
-app.include_router(ingestion.router, prefix=settings.API_V1_STR)
-app.include_router(reconciliation.router, prefix=settings.API_V1_STR)
-app.include_router(leakage.router, prefix=settings.API_V1_STR)
-app.include_router(forensic.router, prefix=settings.API_V1_STR)
-app.include_router(dashboard.router, prefix=settings.API_V1_STR)
+# Register API Routers (Supported both with /api/v1 and root prefix)
+for prefix in [settings.API_V1_STR, ""]:
+    app.include_router(auth.router, prefix=prefix)
+    app.include_router(tenants.router, prefix=prefix)
+    app.include_router(ingestion.router, prefix=prefix)
+    app.include_router(reconciliation.router, prefix=prefix)
+    app.include_router(leakage.router, prefix=prefix)
+    app.include_router(forensic.router, prefix=prefix)
+    app.include_router(dashboard.router, prefix=prefix)
 app.include_router(monitoring.router)
 
 
 @app.get("/health", status_code=status.HTTP_200_OK, tags=["System"])
+@app.get("/healthz", status_code=status.HTTP_200_OK, tags=["System"])
 @app.get(f"{settings.API_V1_STR}/health", status_code=status.HTTP_200_OK, tags=["System"])
 def healthcheck(db: Session = Depends(get_db_session)):
     db_status = "HEALTHY"
