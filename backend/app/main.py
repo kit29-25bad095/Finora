@@ -19,11 +19,77 @@ from app.workers.queue import check_worker_queue_health
 logger = logging.getLogger("finora.main")
 
 
+def init_db_and_seed():
+    """Ensure database schema exists and seed initial demo accounts if empty."""
+    try:
+        from app.core.database import engine, SessionLocal, Base
+        import app.models
+        # 1. Automatically create all tables if they don't exist
+        Base.metadata.create_all(bind=engine)
+        logger.info("Database schema verified and all tables initialized.")
+
+        # 2. Check if default user exists, if not seed default accounts
+        session = SessionLocal()
+        try:
+            from app.models.user import User
+            from app.models.tenant import Tenant, TenantMembership
+            from app.core.security import get_password_hash
+
+            existing_user = session.query(User).filter(User.email == "admin@enterprise.internal").first()
+            if not existing_user:
+                logger.info("Seeding initial default enterprise accounts...")
+                tenant = session.query(Tenant).filter(Tenant.slug == "finora-prod").first()
+                if not tenant:
+                    tenant = Tenant(
+                        name="Finora Production Enterprise",
+                        slug="finora-prod",
+                        default_currency="INR"
+                    )
+                    session.add(tenant)
+                    session.flush()
+
+                pwd_hash = get_password_hash("Password123!")
+
+                admin_ent = User(
+                    email="admin@enterprise.internal",
+                    hashed_password=pwd_hash,
+                    full_name="Finance Controller"
+                )
+                admin_a = User(
+                    email="admin@alpha.com",
+                    hashed_password=pwd_hash,
+                    full_name="Alpha Admin"
+                )
+                session.add_all([admin_ent, admin_a])
+                session.flush()
+
+                mem_ent = TenantMembership(
+                    tenant_id=tenant.id,
+                    user_id=admin_ent.id,
+                    role="ADMIN",
+                    is_default=True
+                )
+                mem_a = TenantMembership(
+                    tenant_id=tenant.id,
+                    user_id=admin_a.id,
+                    role="ADMIN",
+                    is_default=True
+                )
+                session.add_all([mem_ent, mem_a])
+                session.commit()
+                logger.info("Initial default enterprise accounts seeded successfully.")
+        finally:
+            session.close()
+    except Exception as e:
+        logger.error("Error during init_db_and_seed: %s", e, exc_info=True)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Startup: configure structured logging
     configure_structured_logging(environment=settings.ENVIRONMENT)
     logger.info("Finora Financial Engine starting up in %s environment...", settings.ENVIRONMENT)
+    init_db_and_seed()
     yield
     # Graceful Shutdown: close database pools and redis client cleanly
     logger.info("Finora Financial Engine shutting down...")
